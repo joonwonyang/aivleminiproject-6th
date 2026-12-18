@@ -1,0 +1,23 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      java: corretto17
+      nodejs: 20
+  build:
+    commands:
+      - cd backend && chmod +x gradlew && ./gradlew clean test bootJar && cd ..
+      - cd frontend && npm ci && npm run build && cd ..
+  post_build:
+    commands:
+      - mkdir -p deploy
+      - cp backend/build/libs/*.jar deploy/app.jar
+      - cp -r frontend/dist deploy/frontend
+      - cp appspec.yml deploy/
+      - cp -r scripts deploy/
+
+artifacts:
+  base-directory: deploy
+  files:
+    - "**/*"
