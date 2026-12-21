@@ -1,8 +1,8 @@
 #!/bin/bash
-# 앱이 8080 포트에서 응답하는지 확인합니다.
+# Spring Boot의 헬스 체크 경로가 정상 응답할 때만 배포에 성공합니다.
 for i in {1..30}; do
-  STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ || true)
-  if [ "$STATUS" != "000" ]; then
+  STATUS=$(curl -s --max-time 3 -o /dev/null -w "%{http_code}" http://localhost:8080/api/health || true)
+  if [ "$STATUS" = "200" ]; then
     echo "앱 응답 확인 (HTTP $STATUS)"
     exit 0
   fi

@@ -16,6 +16,8 @@ import java.time.LocalDateTime;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PostImage {
+    public static final String URL_PREFIX = "/api/posts/images/";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,6 +51,10 @@ public class PostImage {
     }
 
     public String getUrl() {
-        return "/posts/images/" + id;
+        return urlFor(id);
+    }
+
+    public static String urlFor(Long imageId) {
+        return URL_PREFIX + imageId;
     }
 }

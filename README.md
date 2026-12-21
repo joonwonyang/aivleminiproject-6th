@@ -71,7 +71,7 @@ flowchart LR
     C -. 예외 .-> H[GlobalExceptionHandler]
 ```
 
-개발 환경에서는 Vite 프록시가 API 요청을 8080 포트로 전달합니다. 기존 JSON Server 및 별도 3000 포트 표지 생성 서버는 사용하지 않습니다.
+브라우저는 현재 사이트의 `/api/` 아래로 모든 백엔드 요청을 보냅니다. 개발 환경에서는 Vite가 경로를 그대로 Spring Boot의 8080 포트로 전달합니다. React 화면 경로인 `/book/1`, `/mypage` 등은 그대로 유지합니다.
 
 ## 5. 실행 방법
 
@@ -80,7 +80,7 @@ flowchart LR
 - JDK 17
 - Node.js 20.19 이상 또는 22.12 이상 (Vite 8 요구 사항에 맞는 버전)
 - Git, npm
-- Google OAuth2 Web application Client ID / Secret
+- Google OAuth2 Web application Client ID / Secret (Google 로그인 사용 시)
 - OpenAI API Key (표지 생성 기능 사용 시)
 
 ### 저장소 다운로드
@@ -97,13 +97,15 @@ cd Boogle
 ```dotenv
 GOOGLE_CLIENT_ID=your-google-client-id
 GOOGLE_CLIENT_SECRET=your-google-client-secret
+APP_FRONTEND_URL=http://localhost:5173
 ADMIN_EMAILS=
 OPENAI_API_KEY=your-openai-api-key
 DEMO_DATA=true
 ```
 
 - Spring은 실행 작업 디렉터리의 `.env`를 읽습니다. 아래처럼 `backend`에서 실행하는 것을 기준으로 합니다. IntelliJ의 Working directory가 저장소 루트라면 루트의 `.env`를 읽으므로 설정을 확인하세요.
-- Google Cloud Console의 승인된 리디렉션 URI에 `http://localhost:8080/login/oauth2/code/google`을 등록합니다.
+- `APP_FRONTEND_URL`은 브라우저가 접속하는 주소입니다. 경로와 마지막 슬래시를 생략합니다. 기본값은 `http://localhost:5173`입니다.
+- 일반 로그인만 사용한다면 `GOOGLE_CLIENT_ID`와 `GOOGLE_CLIENT_SECRET` 두 줄을 생략할 수 있습니다. Google 로그인을 사용할 때는 Google Cloud Console의 승인된 리디렉션 URI에 `http://localhost:5173/api/login/oauth2/code/google`을 등록합니다.
 - `ADMIN_EMAILS`는 관리자 Google 이메일 목록(쉼표 구분)입니다.
 - `DEMO_DATA=false`는 샘플 도서 초기화를 비활성화합니다. 기존 체험 계정 초기화까지 차단하는 설정은 아닙니다.
 - API 키를 `VITE_` 환경변수나 프론트엔드 코드에 넣지 않습니다. `.env`와 DB 파일은 커밋하지 않습니다.
@@ -129,7 +131,20 @@ npm install
 npm run dev
 ```
 
-브라우저에서 [http://localhost:5173](http://localhost:5173)을 엽니다. 백엔드는 `http://localhost:8080`에서 동작합니다. `npm run server`는 더 이상 필요하지 않습니다.
+브라우저에서 [http://localhost:5173](http://localhost:5173)을 엽니다. [프록시를 통한 상태 확인](http://localhost:5173/api/health)과 [백엔드 직접 확인](http://localhost:8080/api/health) 모두 `OK`를 반환하면 정상입니다.
+
+### CloudFront에서 S3와 ALB로 요청 분리
+
+| CloudFront 동작 | 원본 | 용도 |
+|---|---|---|
+| `/api/*` | ALB → Spring Boot | REST API, 이미지 조회, Google 로그인과 콜백 |
+| `Default (*)` | 비공개 S3 버킷 | React 화면 및 정적 파일 |
+
+- ALB 원본의 **Origin path**는 비워 둡니다. Spring Boot가 `/api`를 이미 포함하므로 경로를 추가하거나 제거할 필요가 없습니다.
+- `/api/*`는 7개 HTTP 메서드를 모두 허용하고 캐시 정책은 `CachingDisabled`로 설정합니다. 세션 쿠키와 쿼리 문자열을 전달합니다. ALB가 원본 도메인으로 요청을 받을 때는 `AllViewerExceptHostHeader`를 사용할 수 있습니다.
+- EC2의 `/opt/boogle/runtime/.env`에 실제 공개 주소를 `APP_FRONTEND_URL=https://app.example.com` 형식으로 설정합니다. Google 로그인을 사용할 때는 Google에 같은 도메인의 `https://app.example.com/api/login/oauth2/code/google`을 등록합니다.
+- ALB 대상 그룹의 상태 확인 경로는 `/api/health`, 성공 코드는 `200`입니다. CodeDeploy도 같은 경로를 확인합니다.
+- 프론트와 백엔드를 같은 버전으로 배포합니다. 현재 `scripts/deploy_frontend.sh`는 Nginx용이므로 S3 배포 시에는 `frontend/dist/`의 내용을 버킷 루트에 별도로 업로드합니다.
 
 ### H2 데이터베이스
 
@@ -141,7 +156,7 @@ npm run dev
 | Password | 공란 |
 | Hibernate | `ddl-auto: update` |
 
-DB 파일은 실행 작업 디렉터리 기준 `data/boogle.mv.db`에 저장되며 재시작 후에도 유지됩니다. H2 Console이 활성화된 환경에서는 `http://localhost:8080/h2-console`에서 동일한 JDBC URL로 접속합니다. 팀원별 로컬 DB 파일은 자동으로 공유되지 않습니다.
+DB 파일은 실행 작업 디렉터리 기준 `data/boogle.mv.db`에 저장되며 재시작 후에도 유지됩니다. H2 Console이 활성화된 로컬 환경에서는 `http://localhost:8080/api/h2-console`에서 동일한 JDBC URL로 접속합니다. 팀원별 로컬 DB 파일은 자동으로 공유되지 않습니다.
 
 기본 게시판은 `data.sql`로 초기화하며 중복 생성을 방지합니다. 샘플 도서 초기화는 도서가 비어 있을 때 샘플 도서 15권, 가상 독자 50명 및 평가 데이터를 생성합니다. 모든 도서를 삭제하면 재시작 시 샘플 데이터가 다시 생성될 수 있습니다.
 
@@ -191,7 +206,7 @@ erDiagram
 | PostImage | id, post, data, contentType, sortOrder, createdAt |
 | PostReport | id, post, reporter, reason, detail, createdAt |
 
-- 도서 표지는 BLOB으로 저장합니다. 도서·게시글 조회 응답에는 이미지 URL만 포함하고, 별도 GET /books/{id}/cover 요청으로 PNG 바이너리를 반환합니다.
+- 도서 표지는 BLOB으로 저장합니다. 도서·게시글 조회 응답에는 이미지 URL만 포함하고, 별도 `GET /api/books/{id}/cover` 요청으로 PNG 바이너리를 반환합니다.
 - 게시글 삭제 시 관련 댓글은 외래키 CASCADE 설정으로 함께 삭제됩니다. 댓글 수정 시 updatedAt을 기록합니다.
 - 좋아요와 별점은 회원별 기록을 관리하며 중복을 제한합니다.
 - 도서 삭제 시 관련 좋아요·별점·리뷰를 삭제하고 연결 게시글의 도서 참조는 NULL로 처리하도록 설계했습니다.
@@ -206,7 +221,7 @@ erDiagram
 
 최초 설계 API 36개를 모두 구현하고 28개를 추가하여 총 64개의 REST API를 제공합니다. HTTP 메서드와 경로의 조합을 기준으로 집계하며 Google OAuth2 시작 및 콜백 경로는 별도로 구분합니다.
 
-- 기본 URL: `http://localhost:8080`
+- 아래 표의 Endpoint는 기본 주소 `http://localhost:8080/api` 뒤에 붙입니다. 예를 들어 `/books`의 실제 요청 경로는 `/api/books`입니다.
 - 인증: `JSESSIONID` 세션 쿠키
 - 요청/응답: JSON (표지 조회는 image/png, 204 응답은 본문 없음)
 - 날짜: LocalDateTime 기반 ISO 형식
@@ -251,7 +266,7 @@ erDiagram
 | CMT-02 | 댓글 작성 | POST | `/posts/{id}/comments` | USER | 201 | 구현 |
 | CMT-03 | 댓글 수정 | PATCH | `/comments/{id}` | 본인, ADMIN | 200 | 구현 |
 | CMT-04 | 댓글 삭제 | DELETE | `/comments/{id}` | 본인, ADMIN | 204 | 구현 |
-| COVER-01 | 표지 후보 2장 생성 | POST | `/api/covers` | 로그인 | 200 | 구현 |
+| COVER-01 | 표지 후보 2장 생성 | POST | `/covers` | 로그인 | 200 | 구현 |
 | AUTH-05 | 아이디 중복 확인 | GET | `/auth/check-login-id` | 공개 | 200 | 구현 |
 | MEMBER-01 | 닉네임 변경 | PATCH | `/members/me/nickname` | 로그인 | 200 | 구현 |
 | MEMBER-02 | 비밀번호 변경 | PATCH | `/members/me/password` | 로그인 | 204 | 구현 |
@@ -284,28 +299,28 @@ erDiagram
 
 ### 주요 요청 및 응답
 
-**회원가입 — POST /auth/signup**
+**회원가입 — POST /api/auth/signup**
 
 ```json
 {"loginId":"reader01","password":"example-password","username":"글벗","agreeTerms":true,"agreePrivacy":true,"agreeAge":true}
 ```
 
-일반 회원가입의 세 동의 항목은 모두 필수입니다. 일반 로그인은 `loginId`, `password`를 사용합니다. 회원 응답은 `id`, `loginId`, `email`, `username`, `role`, `provider`, `createdAt`을 포함하며 비밀번호는 반환하지 않습니다. Google 로그인 시작 경로는 `/oauth2/authorization/google`입니다.
+일반 회원가입의 세 동의 항목은 모두 필수입니다. 일반 로그인은 `loginId`, `password`를 사용합니다. 회원 응답은 `id`, `loginId`, `email`, `username`, `role`, `provider`, `createdAt`을 포함하며 비밀번호는 반환하지 않습니다. Google 로그인 시작 경로는 `/api/oauth2/authorization/google`입니다.
 
 **도서 목록 및 검색**
 
 | 요청 예시 | 설명 |
 |---|---|
-| `GET /books?page=1&size=5` | 최신 도서 |
-| `GET /books?category=소설&genre=SF` | 구분·장르 필터 |
-| `GET /books/popular?size=10` | 인기 도서 |
-| `GET /books/search?title=서점` | 제목 검색 |
-| `GET /books/search?author=홍길동` | 저자 검색 |
-| `GET /books/mine` | 내 도서 |
+| `GET /api/books?page=1&size=5` | 최신 도서 |
+| `GET /api/books?category=소설&genre=SF` | 구분·장르 필터 |
+| `GET /api/books/popular?size=10` | 인기 도서 |
+| `GET /api/books/search?title=서점` | 제목 검색 |
+| `GET /api/books/search?author=홍길동` | 저자 검색 |
+| `GET /api/books/mine` | 내 도서 |
 
 페이지는 1부터 시작하고 도서 목록 크기는 최대 100입니다. 인기 도서는 좋아요가 1개 이상인 도서만 포함하며 좋아요 수, 평균 별점, 최신순을 기준으로 정렬합니다.
 
-**도서 등록 — POST /books**
+**도서 등록 — POST /api/books**
 
 ```json
 {
@@ -318,13 +333,13 @@ erDiagram
 }
 ```
 
-제목 최대 50자, 저자 최대 20자, 내용 10~2000자, 구분·장르 최대 20자입니다. 표지는 선택 사항입니다. 수정은 PATCH로 변경 항목을 전달합니다. 등록·표지 변경 요청의 coverImageUrl은 PNG Data URL이며, 조회 응답은 `/books/1/cover?v=해시값` 형식입니다. 표지를 변경하지 않을 때는 해당 필드를 생략합니다.
+제목 최대 50자, 저자 최대 20자, 내용 10~2000자, 구분·장르 최대 20자입니다. 표지는 선택 사항입니다. 수정은 PATCH로 변경 항목을 전달합니다. 등록·표지 변경 요청의 coverImageUrl은 PNG Data URL이며, 조회 응답은 `/api/books/1/cover?v=해시값` 형식입니다. 표지를 변경하지 않을 때는 해당 필드를 생략합니다.
 
-**표지 조회 — GET /books/{id}/cover**
+**표지 조회 — GET /api/books/{id}/cover**
 
 PNG 바이너리 응답, 표지가 없거나 도서가 없으면 404. Cache-Control은 public, max-age=31536000, immutable을 적용합니다. 이미지 변경 시 해시 기반 URL이 바뀌어 새 표지를 요청합니다.
 
-**도서 별점 — PUT /books/{id}/rating**
+**도서 별점 — PUT /api/books/{id}/rating**
 
 ```json
 {"rating":5}
@@ -334,8 +349,9 @@ PNG 바이너리 응답, 표지가 없거나 도서가 없으면 404. Cache-Cont
 
 **게시글 목록 및 좋아요**
 
-- `GET /posts?board=FREE&page=1&size=10`
-- `GET /posts?board=FREE&searchType=title&keyword=서점`
+- `GET /api/posts?board=FREE&page=1&size=10`
+- `GET /api/posts?board=FREE&searchType=title&keyword=서점`
+- 사진은 `/api/posts/images/{imageId}`로 조회합니다. 글을 수정할 때 유지할 사진은 응답의 `images`에 있는 주소를 그대로 보냅니다.
 - 게시판 코드: `FREE`, `RECOMMEND`, `REPORT`. 도서 추천과 독후감은 도서 선택이 필요합니다.
 - 게시글 제목 최대 200자, 내용 최대 5000자. 공지는 관리자만 작성할 수 있습니다.
 - 상세 응답은 `liked`에 로그인 회원의 실제 좋아요 상태를 반환합니다. 목록 응답의 `liked`는 현재 개인 상태를 조회하지 않습니다. 인기 게시글은 활성 게시판의 공지가 아닌 글 중 좋아요와 댓글 수 합계가 1 이상인 글만 포함하며, 합계 내림차순 및 최신순으로 정렬합니다.
@@ -355,15 +371,15 @@ PNG 바이너리 응답, 표지가 없거나 도서가 없으면 404. Cache-Cont
 
 **내 도서 활동 조회**
 
-`GET /members/me/liked-books?page=1`, `/members/me/ratings?page=1`, `/members/me/reviews?page=1`은 로그인 회원의 활동을 최신순으로 조회합니다. 페이지당 10개이며 `X-Total-Count`를 반환합니다. 좋아요·별점 목록은 BookResponse, 리뷰 목록은 id, bookId, bookTitle, content, createdAt, updatedAt을 반환합니다. 마이페이지의 각 활동 탭과 연동되며 항목 선택 시 해당 도서 또는 게시글 상세로 이동합니다. 게시글 좋아요·작성 글·작성 댓글도 동일한 페이지네이션 방식으로 조회합니다.
+`GET /api/members/me/liked-books?page=1`, `/api/members/me/ratings?page=1`, `/api/members/me/reviews?page=1`은 로그인 회원의 활동을 최신순으로 조회합니다. 페이지당 10개이며 `X-Total-Count`를 반환합니다. 좋아요·별점 목록은 BookResponse, 리뷰 목록은 id, bookId, bookTitle, content, createdAt, updatedAt을 반환합니다. 마이페이지의 각 활동 탭과 연동되며 항목 선택 시 해당 도서 또는 게시글 상세로 이동합니다. 게시글 좋아요·작성 글·작성 댓글도 동일한 페이지네이션 방식으로 조회합니다.
 
 **회원 정보 변경**
 
 | API | 요청 필드 |
 |---|---|
-| PATCH /members/me/nickname | username |
-| PATCH /members/me/password | currentPassword, newPassword |
-| DELETE /members/me | confirm (일반 회원 비밀번호, Google 회원 닉네임) |
+| PATCH /api/members/me/nickname | username |
+| PATCH /api/members/me/password | currentPassword, newPassword |
+| DELETE /api/members/me | confirm (일반 회원 비밀번호, Google 회원 닉네임) |
 
 ### 공통 오류 응답
 
@@ -400,11 +416,11 @@ sequenceDiagram
     A-->>B: Base64 이미지 후보 2장
     B-->>F: images 배열 (Data URL)
     U->>F: 표지 1장 선택
-    F->>B: POST /books 또는 PATCH /books/id
+    F->>B: POST /api/books 또는 PATCH /api/books/id
     B->>D: 선택 표지 BLOB 저장
-    F->>B: GET /books/id
+    F->>B: GET /api/books/id
     B-->>F: 표지 조회 URL 포함 JSON
-    F->>B: GET /books/id/cover
+    F->>B: GET /api/books/id/cover
     B-->>F: PNG 이미지 및 캐시 헤더
 ```
 

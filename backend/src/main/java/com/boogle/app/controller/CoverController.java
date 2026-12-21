@@ -23,7 +23,7 @@ public class CoverController {
     private final AuthService authService;
     private final CoverService coverService;
 
-    @PostMapping("/api/covers")
+    @PostMapping("/covers")
     public Map<String, List<String>> generate(@Valid @RequestBody CoverRequest request, HttpSession session) {
         authService.requireLogin(session);
         String prompt = CoverPromptBuilder.build(request.getTitle(), request.getAuthor(), request.getContents(),
