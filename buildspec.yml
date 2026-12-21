@@ -4,18 +4,17 @@ phases:
   install:
     runtime-versions:
       java: corretto17
-      nodejs: 20
   build:
     commands:
-      - cd backend && chmod +x gradlew && ./gradlew clean test bootJar && cd ..
-      - cd frontend && npm ci && npm run build && cd ..
+      - chmod +x backend/gradlew
+      - ./backend/gradlew --project-dir backend clean test bootJar
   post_build:
     commands:
-      - mkdir -p deploy
+      - mkdir -p deploy/scripts
       - cp backend/build/libs/*.jar deploy/app.jar
-      - cp -r frontend/dist deploy/frontend
       - cp appspec.yml deploy/
-      - cp -r scripts deploy/
+      - cp scripts/start.sh scripts/stop.sh scripts/health_check.sh deploy/scripts/
+      - chmod +x deploy/scripts/*.sh
 
 artifacts:
   base-directory: deploy

@@ -13,10 +13,6 @@ hooks:
     - location: scripts/stop.sh
       timeout: 60
       runas: root
-  AfterInstall:
-    - location: scripts/deploy_frontend.sh
-      timeout: 60
-      runas: root
   ApplicationStart:
     - location: scripts/start.sh
       timeout: 120

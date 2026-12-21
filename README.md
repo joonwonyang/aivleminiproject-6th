@@ -143,8 +143,22 @@ npm run dev
 - ALB 원본의 **Origin path**는 비워 둡니다. Spring Boot가 `/api`를 이미 포함하므로 경로를 추가하거나 제거할 필요가 없습니다.
 - `/api/*`는 7개 HTTP 메서드를 모두 허용하고 캐시 정책은 `CachingDisabled`로 설정합니다. 세션 쿠키와 쿼리 문자열을 전달합니다. ALB가 원본 도메인으로 요청을 받을 때는 `AllViewerExceptHostHeader`를 사용할 수 있습니다.
 - EC2의 `/opt/boogle/runtime/.env`에 실제 공개 주소를 `APP_FRONTEND_URL=https://app.example.com` 형식으로 설정합니다. Google 로그인을 사용할 때는 Google에 같은 도메인의 `https://app.example.com/api/login/oauth2/code/google`을 등록합니다.
-- ALB 대상 그룹의 상태 확인 경로는 `/api/health`, 성공 코드는 `200`입니다. CodeDeploy도 같은 경로를 확인합니다.
-- 프론트와 백엔드를 같은 버전으로 배포합니다. 현재 `scripts/deploy_frontend.sh`는 Nginx용이므로 S3 배포 시에는 `frontend/dist/`의 내용을 버킷 루트에 별도로 업로드합니다.
+- ALB 대상 그룹의 상태 확인 경로는 `/api/health`, 성공 코드는 `200`입니다. CodeDeploy의 `ValidateService` 훅도 같은 경로를 확인합니다.
+
+### CodePipeline에서 프론트와 백엔드 빌드 분리
+
+기존 `team10-mini6th` 파이프라인의 Build 스테이지에서 두 작업이 같은 커밋의 `SourceArtifact`를 입력으로 받도록 설정합니다. 기존 CodeBuild 프로젝트 `team10-mini6th-pipeline`을 두 작업에서 함께 사용할 수 있습니다.
+
+| Build 작업 | Buildspec | 출력 아티팩트 | 포함할 파일 |
+|---|---|---|---|
+| 기존 `Build` | [buildspec.yml](buildspec.yml) | `BuildArtifact` | `app.jar`, `appspec.yml`, CodeDeploy 실행 스크립트 |
+| 추가할 `Frontend-Build` | [buildspec-frontend.yml](buildspec-frontend.yml) | `FrontendArtifact` | `frontend/dist/` 안의 `index.html`, `assets/` 등 정적 파일 |
+
+1. **Build → 작업 추가**에서 `Frontend-Build`를 기존 작업과 병렬로 추가합니다. 이 작업에서만 **buildspec 오버라이드 정의 → buildspec 파일 사용**을 선택하고 `buildspec-frontend.yml`을 입력합니다.
+2. **Deploy → 작업 추가**에서 Amazon S3 작업 `Frontend-Deploy`를 추가합니다. 입력은 `FrontendArtifact`, 버킷은 `team10-frontend`로 지정하고 **배포 전 파일 추출**을 켭니다. 파이프라인 서비스 역할에 대상 버킷의 배포 권한이 필요합니다.
+3. 배포 후 버킷 루트에 `index.html`이 있고 `assets/` 아래에 빌드된 JS와 CSS가 있는지 확인합니다.
+
+기존 Deploy 작업은 `BuildArtifact`를 S3에 업로드합니다. EC2에 배포하려면 이 아티팩트를 사용하는 CodeDeploy 작업을 별도로 연결합니다.
 
 ### H2 데이터베이스
 
