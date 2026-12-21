@@ -35,7 +35,7 @@ public class DemoBookInitializer {
     private final BookLikeRepository bookLikeRepository;
     private final BookRatingRepository bookRatingRepository;
 
-    @Value("${DEMO_DATA:true}")
+    @Value("${app.demo-data:${DEMO_DATA:true}}")
     private boolean demoData;
 
     @EventListener(ApplicationReadyEvent.class)

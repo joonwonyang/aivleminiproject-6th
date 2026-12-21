@@ -1,9 +1,9 @@
 #!/bin/bash
-# Spring Boot의 헬스 체크 경로가 정상 응답할 때만 배포에 성공합니다.
+# Check an endpoint that reads RDS, rather than the static /api/health response.
 for i in {1..30}; do
-  STATUS=$(curl -s --max-time 3 -o /dev/null -w "%{http_code}" http://localhost:8080/api/health || true)
+  STATUS=$(curl -s --max-time 3 -o /dev/null -w "%{http_code}" http://localhost:8080/api/boards || true)
   if [ "$STATUS" = "200" ]; then
-    echo "앱 응답 확인 (HTTP $STATUS)"
+    echo "RDS를 사용하는 API 응답 확인 (HTTP $STATUS)"
     exit 0
   fi
   echo "앱 기동 대기 중... ($i/30)"

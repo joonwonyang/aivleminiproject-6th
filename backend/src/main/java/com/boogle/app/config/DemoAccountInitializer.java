@@ -4,11 +4,13 @@ import com.boogle.app.entity.Member;
 import com.boogle.app.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 // 서버 시작 시 체험용 계정 만들기
 @Component
+@ConditionalOnProperty(name = "app.demo-accounts", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class DemoAccountInitializer implements CommandLineRunner {
 

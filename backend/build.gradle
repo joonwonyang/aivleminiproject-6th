@@ -26,6 +26,7 @@ dependencies {
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	runtimeOnly 'com.h2database:h2'
+	runtimeOnly 'org.postgresql:postgresql'
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
@@ -37,4 +38,21 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+tasks.register('migrateH2ToPostgres', JavaExec) {
+	group = 'migration'
+	description = 'Copies the stopped H2 database into an empty PostgreSQL schema.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'com.boogle.app.migration.H2ToPostgres'
+	workingDir = projectDir
+}
+
+tasks.register('inspectH2MigrationSource', JavaExec) {
+	group = 'migration'
+	description = 'Lists row counts from the H2 backup without changing it.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'com.boogle.app.migration.H2ToPostgres'
+	args '--inspect-source'
+	workingDir = projectDir
 }
