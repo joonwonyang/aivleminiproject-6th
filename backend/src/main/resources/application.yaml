@@ -1,3 +1,7 @@
+server:
+  servlet:
+    context-path: /api
+
 spring:
   application:
     name: boogle-app
@@ -22,7 +26,9 @@ spring:
           google:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: "${app.frontend-url}${server.servlet.context-path}/login/oauth2/code/{registrationId}"
             scope: openid,profile,email
 
 app:
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   admin-emails: ${ADMIN_EMAILS:}

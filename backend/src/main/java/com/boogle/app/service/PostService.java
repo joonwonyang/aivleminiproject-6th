@@ -46,7 +46,7 @@ public class PostService {
     private static final int MAX_IMAGES = 5;
     private static final int MAX_IMAGE_BYTES = 3 * 1024 * 1024;
     private static final Pattern DATA_URL = Pattern.compile("^data:(image/(?:jpeg|png|webp|gif));base64,(.+)$", Pattern.DOTALL);
-    private static final Pattern IMAGE_URL = Pattern.compile("^/posts/images/(\\d+)$");
+    private static final Pattern IMAGE_URL = Pattern.compile(Pattern.quote(PostImage.URL_PREFIX) + "(\\d+)");
 
     @Transactional(readOnly = true)
     public Page<PostResponse> findPosts(String boardCode, Integer page, Integer size, String searchType, String keyword, Member login) {
@@ -86,7 +86,7 @@ public class PostService {
         }
         PostResponse response = new PostResponse(post, true);
         List<String> images = postImageRepository.findRefs(List.of(id)).stream()
-                .map(ref -> "/posts/images/" + ref.getImageId())
+                .map(ref -> PostImage.urlFor(ref.getImageId()))
                 .toList();
         response.setImages(images);
         if (!images.isEmpty()) response.setImageUrl(images.get(0));
@@ -200,7 +200,7 @@ public class PostService {
         }
         for (PostResponse post : posts) {
             Long imageId = firstImage.get(post.getId());
-            if (imageId != null) post.setImageUrl("/posts/images/" + imageId);
+            if (imageId != null) post.setImageUrl(PostImage.urlFor(imageId));
         }
     }
 

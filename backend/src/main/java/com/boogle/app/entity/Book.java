@@ -74,6 +74,6 @@ public class Book {
         if (image == null || image.length == 0) {
             return null;
         }
-        return "/books/" + id + "/cover?v=" + Integer.toHexString(Arrays.hashCode(image));
+        return "/api/books/" + id + "/cover?v=" + Integer.toHexString(Arrays.hashCode(image));
     }
 }
