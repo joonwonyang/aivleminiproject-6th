@@ -42,14 +42,14 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     @EntityGraph(attributePaths = {"board", "member", "book"})
     @Query(value = "select p from Post p join p.member m left join p.book b where p.board.id = :boardId and p.hidden = false "
-            + "and (:keyword is null "
+            + "and (:keyword = '' "
             + "or (:searchType = 'title' and p.title like concat('%', :keyword, '%') escape '\\') "
             + "or (:searchType = 'content' and p.contents like concat('%', :keyword, '%') escape '\\') "
             + "or (:searchType = 'author' and m.username like concat('%', :keyword, '%') escape '\\') "
             + "or (:searchType = 'book' and b.title like concat('%', :keyword, '%') escape '\\')) "
             + "order by p.notice desc, p.createdAt desc, p.id desc",
             countQuery = "select count(p) from Post p join p.member m left join p.book b where p.board.id = :boardId and p.hidden = false "
-            + "and (:keyword is null "
+            + "and (:keyword = '' "
             + "or (:searchType = 'title' and p.title like concat('%', :keyword, '%') escape '\\') "
             + "or (:searchType = 'content' and p.contents like concat('%', :keyword, '%') escape '\\') "
             + "or (:searchType = 'author' and m.username like concat('%', :keyword, '%') escape '\\') "

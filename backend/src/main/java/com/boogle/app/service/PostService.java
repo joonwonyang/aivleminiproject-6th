@@ -55,7 +55,7 @@ public class PostService {
             throw new NotFoundException("게시판을 찾을 수 없어요.");
         }
         String type = (searchType != null && SEARCH_TYPES.contains(searchType)) ? searchType : "title";
-        String word = (keyword == null || keyword.isBlank()) ? null : escapeLike(keyword.trim());
+        String word = (keyword == null || keyword.isBlank()) ? "" : escapeLike(keyword.trim());
         int pageNumber = (page == null || page < 1) ? 0 : page - 1;
         int pageSize = (size == null || size < 1) ? 10 : Math.min(size, 50);
 
