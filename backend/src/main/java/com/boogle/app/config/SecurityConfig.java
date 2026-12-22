@@ -26,6 +26,8 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
+            // OAuth 로그인 시 Valkey 슬롯 간 키 이동(DUMP/RESTORE)을 피하려고 새 세션에 속성을 복사합니다.
+            .sessionManagement(session -> session.sessionFixation(fixation -> fixation.migrateSession()))
             .oauth2Login(oauth -> oauth
                 .successHandler(googleLoginSuccessHandler)
                 .failureHandler((request, response, exception) ->
