@@ -41,7 +41,7 @@ if [[ "$DB_URL" != jdbc:postgresql://* || "$DB_URL" == *localhost* || "$DB_URL" 
   exit 1
 fi
 export DB_USERNAME DB_PASSWORD
-export APP_FRONTEND_URL="${APP_FRONTEND_URL:-https://d13sg3r1nds6q4.cloudfront.net}"
+export APP_FRONTEND_URL="${APP_FRONTEND_URL:-https://boogle.dpdns.org}"
 
 if [ ! -f "$WORK_DIR/.env" ]; then
   echo "경고: $WORK_DIR/.env 파일이 없습니다. OAuth 설정을 확인하세요."
