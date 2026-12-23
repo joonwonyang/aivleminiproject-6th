@@ -37,7 +37,7 @@ class ApiRoutingTest {
 
     @Test
     void apiPrefixAppliesExactlyOnce() throws Exception {
-        assertThat(get("/api/health").body()).isEqualTo("DEMO_FAIL");
+        assertThat(get("/api/health").body()).isEqualTo("OK");
         get("/api/books?page=1&size=5");
         send("GET", "/books", null, 404);
         var cover = Map.of("title", "Book", "contents", "Sample book contents");
